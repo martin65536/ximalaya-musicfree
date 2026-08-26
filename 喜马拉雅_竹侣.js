@@ -281,6 +281,96 @@ async function getMediaSource(musicItem, quality) {
     }
 }
 
+// 从喜马拉雅富文本简介里提取纯文本
+// richIntro 是带 <p> 和内联样式的 HTML，去掉标签和 HTML 实体后得到可读文本
+function stripHtml(html) {
+    if (!html) return "";
+    let text = html;
+    // 把 </p> 和 <br> 替换成换行
+    text = text.replace(/<\s*\/p\s*>/gi, "\n");
+    text = text.replace(/<\s*br\s*\/?>/gi, "\n");
+    // 去掉所有其它标签
+    text = text.replace(/<[^>]+>/g, "");
+    // 解码常见 HTML 实体
+    text = text.replace(/&nbsp;/g, " ");
+    text = text.replace(/&amp;/g, "&");
+    text = text.replace(/&lt;/g, "<");
+    text = text.replace(/&gt;/g, ">");
+    text = text.replace(/&quot;/g, '"');
+    text = text.replace(/&#39;/g, "'");
+    // 压缩多余空白
+    text = text.replace(/[ \t]+/g, " ");
+    text = text.replace(/\n\s*\n+/g, "\n");
+    return text.trim();
+}
+
+// 获取歌曲详情（补全简介等信息）
+// 喜马拉雅单曲详情接口：https://www.ximalaya.com/revision/track/simple?trackId=
+// 返回字段：title / richIntro / shortIntro / duration / playCount / likeCount / commentCount / coverPath 等
+// 注意：MusicFree 的 IMusicItem 标准字段不含 description，因此简介挂在扩展字段上
+async function getMusicInfo(musicItem) {
+    const trackId = typeof musicItem === "object" ? musicItem.id : musicItem;
+    
+    if (!trackId) {
+        return {};
+    }
+    
+    try {
+        const response = await axios_1.default.get("https://www.ximalaya.com/revision/track/simple", {
+            params: { trackId: trackId },
+            timeout: 10000,
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Referer': `https://www.ximalaya.com/sound/${trackId}`,
+            },
+        });
+        
+        const data = response.data;
+        
+        if (data.ret !== 200 || !data.data || !data.data.trackInfo) {
+            return {};
+        }
+        
+        const trackInfo = data.data.trackInfo;
+        const richIntroHtml = trackInfo.richIntro || "";
+        const shortIntroHtml = trackInfo.shortIntro || "";
+        
+        const result = {
+            // 扩展字段：富文本简介（原始 HTML）
+            richIntro: richIntroHtml || undefined,
+            // 扩展字段：纯文本简介（已去标签，便于不支持 HTML 的客户端展示）
+            intro: stripHtml(richIntroHtml) || undefined,
+            // 扩展字段：短简介纯文本
+            shortIntro: stripHtml(shortIntroHtml) || undefined,
+            // 补全标准字段（搜索结果可能缺失）
+            artwork: formatArtwork(trackInfo.coverPath),
+            duration: trackInfo.duration,
+        };
+        
+        // 附加统计信息作为扩展字段（部分客户端会展示）
+        if (typeof trackInfo.playCount === "number") result.playCount = trackInfo.playCount;
+        if (typeof trackInfo.likeCount === "number") result.likeCount = trackInfo.likeCount;
+        if (typeof trackInfo.commentCount === "number") result.commentCount = trackInfo.commentCount;
+        
+        // 补全专辑信息
+        const albumInfo = data.data.albumInfo;
+        if (albumInfo) {
+            if (albumInfo.title) result.album = albumInfo.title;
+            if (albumInfo.description) result.albumDescription = albumInfo.description;
+        }
+        
+        // 移除 undefined 字段
+        Object.keys(result).forEach((key) => {
+            if (result[key] === undefined) delete result[key];
+        });
+        
+        return result;
+    } catch (error) {
+        console.error("获取歌曲详情失败:", error.message);
+        return {};
+    }
+}
+
 // 获取歌曲评论
 // 喜马拉雅评论接口：https://www.ximalaya.com/revision/comment/queryComments
 // 参数：trackId, page, pageSize
@@ -346,12 +436,13 @@ async function search(query, page, type) {
 module.exports = {
     platform: "喜马拉雅(公开API)",
     author: '竹佀',
-    version: "0.7.0",
+    version: "0.7.1",
     supportedSearchType: ["music", "album"],
     srcUrl: "https://cdn.jsdelivr.net/gh/martin65536/ximalaya-musicfree@main/喜马拉雅_竹侣.js",
     cacheControl: "no-cache",
     search,
     getAlbumInfo,
     getMediaSource,
+    getMusicInfo,
     getMusicComments,
 };
