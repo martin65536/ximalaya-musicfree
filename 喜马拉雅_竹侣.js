@@ -438,7 +438,7 @@ module.exports = {
     author: '竹佀',
     version: "0.7.1",
     supportedSearchType: ["music", "album"],
-    srcUrl: "https://cdn.jsdelivr.net/gh/martin65536/ximalaya-musicfree@main/喜马拉雅_竹侣.js",
+    srcUrl: "https://cdn.jsdelivr.net/gh/martin65536/ximalaya-musicfree@ed2695cdfca40f64f0ca54f145f3d52e57284176/喜马拉雅_竹侣.js",
     cacheControl: "no-cache",
     search,
     getAlbumInfo,
