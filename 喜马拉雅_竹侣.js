@@ -436,9 +436,9 @@ async function search(query, page, type) {
 module.exports = {
     platform: "喜马拉雅(公开API)",
     author: '竹佀',
-    version: "0.7.2",
+    version: "0.7.3",
     supportedSearchType: ["music", "album"],
-    srcUrl: "https://cdn.jsdelivr.net/gh/martin65536/ximalaya-musicfree@main/喜马拉雅_竹侣.js",
+    srcUrl: "https://cdn.jsdelivr.net/gh/martin65536/ximalaya-musicfree@v0.7.3/喜马拉雅_竹侣.js",
     cacheControl: "no-cache",
     search,
     getAlbumInfo,
