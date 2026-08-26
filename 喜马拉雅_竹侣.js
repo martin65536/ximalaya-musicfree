@@ -371,9 +371,26 @@ async function getMusicInfo(musicItem) {
     }
 }
 
+// 构造一条「声音简介」评论项，插在评论列表最前面
+// 复用 IComment 结构：nickName 用「声音简介」标识，comment 放纯文本简介
+function buildIntroComment(introText, trackInfo) {
+    if (!introText) return null;
+    const comment = {
+        id: "__intro__",
+        nickName: "📝 声音简介",
+        comment: introText,
+    };
+    // 如果有封面图，当作头像展示
+    if (trackInfo && trackInfo.artwork) {
+        comment.avatar = trackInfo.artwork;
+    }
+    return comment;
+}
+
 // 获取歌曲评论
 // 喜马拉雅评论接口：https://www.ximalaya.com/revision/comment/queryComments
 // 参数：trackId, page, pageSize
+// 第一页会在最前面插入一条「声音简介」（来自 track/simple 接口的 richIntro）
 async function getMusicComments(musicItem, page) {
     const trackId = typeof musicItem === "object" ? musicItem.id : musicItem;
     const currentPage = page || 1;
@@ -411,6 +428,24 @@ async function getMusicComments(musicItem, page) {
             .map(formatCommentItem)
             .filter(Boolean);
         
+        // 仅在第一页，且评论列表不为空时，把声音简介插到最前面
+        // 评论列表为空说明没有评论，插简介也没意义；插了反而 isEnd=true 时显得突兀
+        if (currentPage === 1 && commentList.length > 0) {
+            try {
+                const info = await getMusicInfo({ id: trackId });
+                const introText = info && (info.intro || info.shortIntro);
+                if (introText) {
+                    const introComment = buildIntroComment(introText, info);
+                    if (introComment) {
+                        commentList.unshift(introComment);
+                    }
+                }
+            } catch (e) {
+                // 简介获取失败不影响评论展示
+                console.error("简介插入失败:", e.message);
+            }
+        }
+        
         return {
             isEnd: currentPage >= totalPage,
             data: commentList,
@@ -436,9 +471,9 @@ async function search(query, page, type) {
 module.exports = {
     platform: "喜马拉雅(公开API)",
     author: '竹佀',
-    version: "0.7.3",
+    version: "0.7.4",
     supportedSearchType: ["music", "album"],
-    srcUrl: "https://cdn.jsdelivr.net/gh/martin65536/ximalaya-musicfree@v0.7.3/喜马拉雅_竹侣.js",
+    srcUrl: "https://cdn.jsdelivr.net/gh/martin65536/ximalaya-musicfree@v0.7.4/喜马拉雅_竹侣.js",
     cacheControl: "no-cache",
     search,
     getAlbumInfo,
